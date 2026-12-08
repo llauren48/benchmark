@@ -70,6 +70,8 @@ class GenInferencerOutputHandler(BaseInferencerOutputHandler):
         }
         if isinstance(output, Output) and output.extra_details_data.get('response_anomaly_payload'):
             result_data['response_anomaly_payload'] = output.extra_details_data['response_anomaly_payload']
+        if isinstance(output, Output) and output.extra_details_data.get('online_badcase'):
+            result_data['online_badcase'] = output.extra_details_data['online_badcase']
 
         if isinstance(output, Output):
             result_data["start_time"] = output.start_time
@@ -77,7 +79,12 @@ class GenInferencerOutputHandler(BaseInferencerOutputHandler):
             result_data["input_tokens"] = output.input_tokens
             result_data["output_tokens"] = output.output_tokens
             if output.origin_logprobs:
-                result_data["origin_logprobs"] = output.origin_logprobs
+                # Anomaly detection owns the probability data: keeping a second
+                # uncompressed copy in predictions only inflates the file.
+                if self.response_anomaly_enabled:
+                    result_data["logprobs_omitted"] = True
+                else:
+                    result_data["origin_logprobs"] = output.origin_logprobs
 
         # When the model emits reasoning, ``prediction`` concatenates
         # ``reasoning_content + "\n\n" + content`` (see Output.get_prediction).

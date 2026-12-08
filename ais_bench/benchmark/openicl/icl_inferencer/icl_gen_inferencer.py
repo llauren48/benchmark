@@ -57,6 +57,7 @@ class GenInferencer(BaseApiInferencer, BaseLocalInferencer):
         self.output_handler = GenInferencerOutputHandler(
             perf_mode=self.perf_mode,
             save_every=self.save_every,
+            response_anomaly_enabled=self.response_anomaly_enabled,
             response_anomaly_payload_storage=(
                 self.response_anomaly_payload_storage
             ),
@@ -84,6 +85,11 @@ class GenInferencer(BaseApiInferencer, BaseLocalInferencer):
         output.data_id = index
         await self.status_counter.post()
         await self.model.generate(input, max_out_len, output, session=session, **data)
+        badcase = output.extra_details_data.get('online_badcase')
+        if badcase:
+            await self.status_counter.badcase(
+                badcase.get('repeat_chars', 0), badcase.get('wasted_ms', 0.0)
+            )
         if output.success:
             await self.status_counter.rev()
         else:
